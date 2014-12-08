@@ -91,199 +91,150 @@ event_write_period 1
 clip_pad 0.5
 ```
 
-We can then run our new “detector” as follows:
+We can then run our new "detector" as follows:
 
+```bash
 > run_detect -d -a pulse -f click.conf
+```
 
 Hit ctrl-C to stop. You'll see something like this:
 
+```
 creating detector "click" ...
-
 creating classifier "click" ...
-
 couldn't open classifier "click": /home/pi/classifiers/click/click.so: cannot open shared object file: No such file or directory
-
 couldn't create classifier "click".
-
 audio driver: pulse ((null))
-
 creating pulse driver
-
 starting pulse audio driver...
-
 detector initialized and running.
-
 authorizing...
-
 setting name...
-
 context ready!
-
 detect!
-
 detect!
-
 detect!
-
 detect!
-
 detect!
-
 ^Cbringing down 18662: click
-
 detector "click" terminating. disconnecting from audio engine...
-
 pulse audio context terminated!!!
-
 "click" brought down: exit code 0
+```
 
 So run_detect is calling our detect function as new data comes in. Great!
 
-Computing a Score
+
+### Computing a Score
 
 For the sake of efficiency, let's use a set of circular buffers to store power samples and compute averages.
 
 A circular buffer is a contiguous region of memory with a set of index pointers that move around it as time advances. In our case, it turns out that we really only need to keep two indexes – the current one, to insert new data, and the oldest one, holding the sample about to fall out of the moving average.
 
-We will need a buffer that we can access every time detect() is called, let's call it “during”, and allocate it as part of our detector state, and we will also need a variable to store the moving average itself. Now, we know that to compute an average, we take a sum and divide by the number of elements, but in this case, let's just worry about the sum. We'll need a variable that maintains its value between detect() calls to act as an accumulator for the moving average. Let's call it d_sum. We'll also need a buffer index that maintains its value, let's just call it ix. We also need to store the size of the buffer. Call it n.
+We will need a buffer that we can access every time `detect()` is called, let's call it "during", and allocate it as part of our detector state, and we will also need a variable to store the moving average itself. Now, we know that to compute an average, we take a sum and divide by the number of elements, but in this case, let's just worry about the sum. We'll need a variable that maintains its value between `detect()` calls to act as an accumulator for the moving average. Let's call it d_sum. We'll also need a buffer index that maintains its value, let's just call it ix. We also need to store the size of the buffer. Call it n.
 
+```C
 typedef struct state_s {
-
-float * during;
-
-float d_sum;
-
-int ix, n;
-
+    float * during;
+    float d_sum;
+    int ix, n;
 } state_t;
+```
 
-Now, let's build our state_initialize() function. Since we don't have any parameters yet, just set the click width to be 1000 samples. Here's our state_initialize()
+Now, let's build our `state_initialize()` function. Since we don't have any parameters yet, just set the click width to be 1000 samples. 
 
+```C
 void * state_initialize(void * parameters)
-
 {
-
-state_t * s = calloc(1, sizeof(state_t));
-
-s->n = 1000;
-
-s->before = calloc(s->n, sizeof(float));
-
-s->ix = 0;
-
-return s;
-
+    state_t * s = calloc(1, sizeof(state_t));
+    s->n = 1000;
+    s->before = calloc(s->n, sizeof(float));
+    s->ix = 0;
+    return s;
 }
+```
 
 Okay, so now we have some memory and persistent variables allocated in our state object to use in the detect function. Let's put together our circular buffer and moving average.
 
 For each new power sample, we want to store it in the buffer, and increment the buffer index by 1. When the buffer index hits the end, we want it to wrap back around to 0. We can also see that the oldest sample in the buffer is at the index right after the current index. Since we need to increment the index, and use the value at the incremented index, let's compute the new one, called ixp1. Note that since this is calculated once for every sample, we need not store it in our state object.
 
+```C
 int ixp1;
-
 if (s->ix == s->n-1)
-
 {
-
-ixp1 = 0;
-
+   ixp1 = 0;
 }
-
 else
-
 {
-
-ixpl = s->ix + 1;
-
+    ixpl = s->ix + 1;
 }
+```
 
 Or, in authentic C style:
-
+```C
 int ixp1 = (s->ix == (s->n-1)) ? 0 : s->ix+1;
+```
 
 So we need to insert the latest sample into the buffer at s->ix. We will also add it to our sum accumulator. When every sample reaches the end of the buffer, we subtract it back from the moving sum:
 
+```C
 state_t * s = state;
-
 parameters_t * p = parameters;
-
 int ixp1;
 
 // oldest to newest
-
 for (k = 0; k < nbuf; k++)
-
 {
-
-power = (float) buf[k] * (float) buf[k];
-
-ixp1 = (s->ix == (s->n-1)) ? 0 : s->ix+1;
-
-S->during[s->ix] = power; // insert new sample
-
-s->d_sum += (s->during[s->ix] – s->during[ixp1]); // update moving sum
-
-s->ix = ixp1;
-
+    power = (float) buf[k] * (float) buf[k];
+    ixp1 = (s->ix == (s->n-1)) ? 0 : s->ix+1;
+    
+    s->during[s->ix] = power; // insert new sample
+    s->d_sum += (s->during[s->ix] – s->during[ixp1]); // update moving sum
+    s->ix = ixp1;
 }
+```
 
-We are now computing a running sum of sample power during a 1000-sample window. Yay! But, we need two more windows, one before, and one after the “during” window. Let's add two more buffers to our state object, and two more accumulators. If we keep them the same size as the “during” buffer, we can use the same index for all three, and save ourselves some work.
+We are now computing a running sum of sample power during a 1000-sample window. Yay! But, we need two more windows, one before, and one after the "during" window. Let's add two more buffers to our state object, and two more accumulators. If we keep them the same size as the “during” buffer, we can use the same index for all three, and save ourselves some work.
 
+```C
 void * state_initialize(void * parameters)
-
 {
+    state_t * s = calloc(1, sizeof(state_t));
+    s->n = 1000;
 
-state_t * s = calloc(1, sizeof(state_t));
+    s->before = calloc(s->n, sizeof(float));
+    s->during = calloc(s->n, sizeof(float));
+    s->after = calloc(s->n, sizeof(float));
 
-s->n = 1000;
+    s->b_sum = 0;
+    s->d_sum = 0;
+    s->a_sum = 0;
 
-s->before = calloc(s->n, sizeof(float));
-
-s->during = calloc(s->n, sizeof(float));
-
-s->after = calloc(s->n, sizeof(float));
-
-s->b_sum = 0;
-
-s->d_sum = 0;
-
-s->a_sum = 0;
-
-s->ix = 0;
-
-return s;
-
+    s->ix = 0;
+    return s;
 }
+```
 
-Not much needs to be added to detect() to get the three moving sums, we can chain the buffers together such that the oldest sample of each gets fed into the beginning of the next. Also, we can now compute our average power ratio, which we'll call score, since it's the value that we'll be using to determine whether to return an event. Note that we never had to divide by n, since all buffers are the same length, and we only care about the ratio of energy in and outside our central window.
+Not much needs to be added to `detect()` to get the three moving sums, we can chain the buffers together such that the oldest sample of each gets fed into the beginning of the next. Also, we can now compute our average power ratio, which we'll call score, since it's the value that we'll be using to determine whether to return an event. Note that we never had to divide by n, since all buffers are the same length, and we only care about the ratio of energy in and outside our central window.
 
+```C
 // oldest to newest
-
 for (k = 0; k < nbuf; k++)
-
 {
+    power = (float) buf[k] * (float) buf[k];
+    ixp1 = (s->ix == (s->n-1)) ? 0 : s->ix+1;
+    s->before[s->ix] = power; // insert new samples
+    s->during[s->ix] = s->before[ixp1];
+    s->after[s->ix] = s->during[ixp1];
 
-power = (float) buf[k] * (float) buf[k];
+    s->b_sum += (s->before[s->ix] – s->before[ixp1]); // update MSs
+    s->d_sum += (s->during[s->ix] – s->during[ixp1]);
+    s->a_sum += (s->after[s->ix] – s->after[ixp1]);
 
-ixp1 = (s->ix == (s->n-1)) ? 0 : s->ix+1;
-
-s->before[s->ix] = power; // insert new samples
-
-s->during[s->ix] = s->before[ixp1];
-
-s->after[s->ix] = s->during[ixp1];
-
-s->b_sum += (s->before[s->ix] – s->before[ixp1]); // update MSs
-
-s->d_sum += (s->during[s->ix] – s->during[ixp1]);
-
-s->a_sum += (s->after[s->ix] – s->after[ixp1]);
-
-s->ix = ixp1;
-
-float score = 2.0 * s->d_sum / (s->b_sum + s->a_sum);
-
+    s->ix = ixp1;
+    float score = 2.0 * s->d_sum / (s->b_sum + s->a_sum);
 }
+```
 
 We're getting pretty close. We have a continuously updating value of a score – if we separate regions of time that have high scores, we can return those as events.
 
@@ -291,45 +242,30 @@ It would be tempting to simply apply a threshold to score and return an event fo
 
 While we're thinking about how to deal with that problem, this is a good time to add our first parameter, because we will probably want to be able to set the threshold. We'll also, incidentally, probably want to set s->n, and set our sample rate. While we're at it, compute the width in samples from a specified width in seconds.
 
+```C
 void * parameter_initialize(char * config_file)
-
 {
+    static parameters_t parameters;
+    parameters.thresh = 5.0;
+    parameters.rate = 48000;
+    parameters.width = 4800;
 
-static parameters_t parameters;
+    float width;
+    FILE * fp = fopen(config_file, "r");
+    
+    if (fp)
+    {
+        int n = fscanf(fp, "%d %f %f", &parameters.rate, &width, &parameters.thresh);
+        if (n != 3)
+        fprintf(stderr, "couldn't read config file\n");
+        fclose(fp);
 
-parameters.thresh = 5.0;
-
-parameters.rate = 48000;
-
-parameters.width = 4800;
-
-float width;
-
-FILE * fp = fopen(config_file, "r");
-
-if (fp)
-
-{
-
-int n = fscanf(fp, "%d %f %f",
-
-&parameters.rate, &width, &parameters.thresh);
-
-if (n != 3)
-
-fprintf(stderr, "couldn't read config file\n");
-
-fclose(fp);
-
-// compute samples from seconds
-
-parameters.width = (int) ((float) parameters.rate * width);
-
+       // compute samples from seconds
+      parameters.width = (int) ((float) parameters.rate * width);
+    }
+    return &parameters;
 }
-
-return &parameters;
-
-}
+```
 
 In the interest of space and simplicity, we used some C standard I/O functions to read a “config file”, containing three space-separated values on one line. Of course, in a “real” system, you might want to use some kind of config file library or other mechanism that allows comments, does error checking, etc., but this will work for our purposes. Note that we set some default values, and overwrite them with whatever's in the file.
 
