@@ -6,6 +6,6 @@
 
 [[Classifier API]]
 
-[[Example: Click Detector]]
+[[Example: Click Detector (C)]]
 
-[[Example: Click Classifier]]
+[[Example: Click Classifier (Python)]]
