@@ -39,6 +39,8 @@ Now for convenience, we should update the alsa config to use the USB microphone 
 Sparkfun also [runs through this step.](https://learn.adafruit.com/usb-audio-cards-with-a-raspberry-pi/updating-alsa-config)
 
 ### Reboot
+Reboot and you're ready to go!
+
 ```bash
 $ sudo reboot
 ```
