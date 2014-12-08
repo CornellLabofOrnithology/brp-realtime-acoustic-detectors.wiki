@@ -1,86 +1,72 @@
-Tutorial: Building a Detector
+# Tutorial: Building a Detector
 
 Okay, we've got an API. Now, let's do something with it.
 
-For the sake of simplicity, let's assume that we're interested in detecting wide-band clicks – claps, snaps, crackles, pops, pretty much any impulsive sound. Now, there are lots of ways of going about this, but to eliminate as many complexities as possible, let's do it by measuring the ratio of signal
-
-energy before, during, and after a short window of time, say 100 milliseconds. A click ought to be detected if the average signal power during the window is substantially greater than the average power outside of it.
+For the sake of simplicity, let's assume that we're interested in detecting wide-band clicks – claps, snaps, crackles, pops, pretty much any impulsive sound. Now, there are lots of ways of going about this, but to eliminate as many complexities as possible, let's do it by measuring the ratio of signal energy before, during, and after a short window of time, say 100 milliseconds. A click ought to be detected if the average signal power during the window is substantially greater than the average power outside of it.
 
 This seems like a pretty straight-forward concept. Let's see if we can build a click detector.
 
-Getting Set
+### Getting Set
 
 First things first, you'll need a suitable development environment. Any computer with a reasonably recent Linux distribution will work just fine, but I'll assume you're using Ubuntu, because it's ubiquitous and beginner-friendly. You could follow these steps on a Raspberry pi as well, although some steps might be a bit sluggish.
 
 Anyway, you'll definitely need the package built-essential. That includes the GNU compiler collection, GCC, which lets us compile C and C++ code into binary form, as well as make and other build tools. I'll also assume you already have RADd installed.
 
+```bash
 > sudo apt-get install build-essential
+```
 
-Let's also create a new directory in your home directory called “detectors”.
+Let's also create a new directory in your home directory called "detectors".
+```bash
+> cd
+> mkdir -p detectors/click
+> cd detectors/click
+```
 
-> cd; mkdir -p detectors/click; cd detectors/click
-
-Creating Something
+### Creating Something
 
 Now let's start building a detector! Create a new file called detect.c using your favorite text editor. There are plenty of nice editors available for Ubuntu. I like to use Geany for most things, but you can use nano, vi, or anything else. If you want to skip ahead, you can just download the example at this point, compile it and run it, but if you want to understand how it works, stick with it...
 
 Recall our detect() function signature:
 
-int detect(event_t * events, sample_t * buf, int nbuf, void * parameters, void * state, sound_setup * setup,
+```C
+int detect(event_t * events, sample_t * buf, int nbuf, void * parameters, void * state, sound_setup * setup, struct timeval time);
+```
 
-struct timeval time);
+Every time `detect()` is called, `buf` contains a new set of samples, arranged from oldest to newest. i.e. `buf[0]` is the oldest sample, and `buf[nbuf-1]` is the newest.
 
-Every time detect() is called, buf contains a new set of samples, arranged from oldest to newest. i.e. buf[0] is the oldest sample, and buf[nbuf-1] is the newest.
+We want to maintain a set of moving averages, for the signal power before, during, and after our window. Instantaneous signal power can be estimated as the square of each sample, so as a first step, we basically want to loop through samples in order and compute the power. Take a deep breath, we're going to create a complete "detector" in about 30 lines of C. So far, our detector plugin looks like this:
 
-We want to maintain a set of moving averages, for the signal power before, during, and after our window. Instantaneous signal power can be estimated as the square of each sample, so as a first step, we basically want to loop through samples in order and compute the power. Take a deep breath, we're going to create a complete “detector” in about 30 lines of C. So far, our detector plugin looks like this:
-
+```C
 #include <stdio.h>
-
 #include <stdlib.h>
-
 #include <detect.h> /* for sample_t, event_t, etc. */
 
 int detect(event_t * events, sample_t * buf, int nbuf,
-
-void * parameters, void * state, sound_setup * setup,
-
-struct timeval time)
-
+    void * parameters, void * state, sound_setup * setup,
+    struct timeval time)
 {
+    int n_events = 0;
+    int k; float power;
 
-int n_events = 0;
+    // oldest to newest, compute power
+    for (k = 0; k < nbuf; k++)
+    {
+        power = (float) buf[k] * (float) buf[k];
+    }
 
-int k; float power;
-
-// oldest to newest, compute power
-
-for (k = 0; k < nbuf; k++)
-
-{
-
-power = (float) buf[k] * (float) buf[k];
-
-}
-
-fprintf(stderr, "detect!\n");
-
-return n_events;
-
+    fprintf(stderr, "detect!\n");
+    return n_events;
 }
 
 sound_setup * setup(void * parameters)
-
 {
-
-static sound_setup setup;
-
-setup.rate = 48000;
-
-setup.N = 8192;
-
-return &setup;
-
+    static sound_setup setup;
+    setup.rate = 48000;
+    setup.N = 8192;
+    return &setup;
 }
+```
 
 We've got a detect() function that computes the instantaneous power in each sample, and a sound_setup function to define our desired sample rate and buffer size. Now, we can compile and run this “detector”. It won't return any events, of course, but it will show us that we're on the right track if it is loaded successfully. Note the fprintf()...
 
