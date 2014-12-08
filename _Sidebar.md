@@ -1,6 +1,6 @@
-[[RADd Installation]]
+[[Introduction to RADd]]
 
-[[Introduction]]
+[[RADd Installation]]
 
 [[API]]
 
