@@ -6,6 +6,8 @@
 
 [[Classifier API]]
 
+[[Classifier Wrapper for Python]]
+
 [[Example: Click Detector (C)]]
 
 [[Example: Click Classifier (Python)]]
