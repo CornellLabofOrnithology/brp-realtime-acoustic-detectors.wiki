@@ -1,3 +1,4 @@
+# Introduction to RADd
 Computerized detection of sounds in real-time requires some additional complexity over doing the same task in an off-line way. In particular, latency requirements force us to work with small block sizes, and there are resource (CPU, memory) constraints that must be met in order for the algorithm to process all of the input in time.
 
 Typically, in order to address those two issues, it makes sense to pre-allocate most or all of the memory that will be used for processing, and to pre-compute any values that need to be. Not only is memory allocation expensive if done often, it also makes it far harder to create memory leaks, which is very important in a process that often must run for weeks or months.
