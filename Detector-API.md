@@ -36,41 +36,43 @@ typedef struct {
 void * parameter_initialize(char * config_file);
 ```
 
-### Description
+#### Description
 Read parameters from a file, or set defaults.
 
-### Input
+#### Input
 `config_file` – a string containing the path to a configuration file.
 
-### Output
+#### Output
 pointer to an allocated object (typically a struct), or NULL on failure.
+
 
 ## state_initialize
 ```C
 void * state_initialize(void * parameters);
 ```
 
-### Description
+#### Description
 state_initialize() should for the most part allocate all memory to be used by the detector, and pre-compute any necessary intermediate results (analysis window functions, template spectrograms, etc.)
 
-### Input
+#### Input
 `parameters` – a pointer to the parameters object returned by parameter_initialize
 
-### Output
+#### Output
 pointer to an allocated object (typically a struct), or NULL on failure.
+
 
 ## sound_setup
 ```C
 sound_setup * setup(void * parameters);
 ```
 
-### Description
+#### Description
 This is a request to the sound engine to receive these settings, and is not guaranteed to succeed. It is the responsibility of the developer to verify that their settings were honored when the detect() callback is called.
 
-### Input
+#### Input
 `parameters` – a pointer to the parameters object returned by parameter_initialize
 
-### Output
+#### Output
 pointer to an allocated or static sound_setup object, defining desired sample rate and block size.
 
 ```C
@@ -86,10 +88,10 @@ int detect(event_t * events, sample_t * buf, int nbuf, void * parameters, void *
 typedef int32_t sample_t;
 ```
 
-### Description
+#### Description
 detect() is the main detection processing callback. detect() will be called in sequence on each new block of data arriving from the audio input device.
 
-### Input
+#### Input
 `buf` – a block of data, typically N samples long, as directed by sound_setup.
 
 `nbuf` - the number of samples per block. This should be the same as N.
@@ -102,7 +104,7 @@ detect() is the main detection processing callback. detect() will be called in s
 
 `time` – the approximate time (as reported by the operating system) when the first sample of this block was received at the audio hardware input. This is purely for reference, the developer need only specify event times in samples relative to the first sample of buf.
 
-### Output
+#### Output
 `events` – this is an “output” parameter. Events is a pointer to an array of objects of type event_t. The time/frequency/score values are written to the k'th event by setting the values of events[k].
 
 The return value of detect() is the number of events being returned in the event array. The developer must not write more than RD_MAX_EVENTS into the event array. Note that this design allows the developer not to have to allocate any memory for events, except for any data returned with each event.
@@ -113,10 +115,10 @@ The return value of detect() is the number of events being returned in the event
 void cleanup(void * parameters, void * state);
 ```
 
-### Description
+#### Description
 cleanup() allows the developer to free memory allocated during parameter_initialize() and state_initialize()
 
-### Input
+#### Input
 `parameters` – a pointer to the parameters object returned by parameter_initialize
 
 `state` – a pointer to the object returned by state_initialize
