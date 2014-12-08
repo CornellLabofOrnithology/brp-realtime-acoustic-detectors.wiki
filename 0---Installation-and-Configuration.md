@@ -1,6 +1,11 @@
 
-# Raspberry Pi model B+ and CAD Audio U9 Condenser Microphone
-To install the Realtime Acoustic Detection daemon (RADd) on your own Raspberry Pi model B+, using the [CAD Audio U9 Condenser Microphone](http://www.amazon.com/CAD-Audio-U9-Condenser-Microphone/dp/B004P1BQG2)
+# Raspberry Pi
+Instructions for installing the Realtime Acoustic Detection daemon (RADd) on your own Raspberry Pi using a USB condensing microphone.
+
+### Required Hardware
+1. [CAD Audio U9 Condenser Microphone](http://www.amazon.com/CAD-Audio-U9-Condenser-Microphone/dp/B004P1BQG2)
+2. [Raspberry Pi model B+](http://www.amazon.com/Raspberry-Pi-Model-512MB-Computer/dp/B00LPESRUK)
+
 
 ### Install Required Packages
 
