@@ -267,100 +267,73 @@ void * parameter_initialize(char * config_file)
 }
 ```
 
-In the interest of space and simplicity, we used some C standard I/O functions to read a “config file”, containing three space-separated values on one line. Of course, in a “real” system, you might want to use some kind of config file library or other mechanism that allows comments, does error checking, etc., but this will work for our purposes. Note that we set some default values, and overwrite them with whatever's in the file.
+In the interest of space and simplicity, we used some C standard I/O functions to read a "config file", containing three space-separated values on one line. Of course, in a "real" system, you might want to use some kind of config file library or other mechanism that allows comments, does error checking, etc., but this will work for our purposes. Note that we set some default values, and overwrite them with whatever's in the file.
 
-Note: In this case, unlike our state_initialize(), we use a static parameters object, and return a pointer to it. You can do this either way, it's not important. Let's update state_initialize() and sound_setup() to use our parameters:
+Note: In this case, unlike our `state_initialize()`, we use a static parameters object, and return a pointer to it. You can do this either way, it's not important. Let's update `state_initialize()` and `sound_setup()` to use our parameters:
 
+```C
 void * state_initialize(void * parameters)
-
 {
+    parameters_t * p = parameters;
+    state_t * s = calloc(1, sizeof(state_t));
 
-parameters_t * p = parameters;
+    s->n = p->width;
+    s->before = calloc(s->n, sizeof(float));
+    s->during = calloc(s->n, sizeof(float));
+    s->after = calloc(s->n, sizeof(float));
 
-state_t * s = calloc(1, sizeof(state_t));
+    s->b_sum = 0; s->d_sum = 0; s->a_sum = 0;
+    s->ix = 0;
 
-s->n = p->width;
-
-s->before = calloc(s->n, sizeof(float));
-
-s->during = calloc(s->n, sizeof(float));
-
-s->after = calloc(s->n, sizeof(float));
-
-s->b_sum = 0; s->d_sum = 0; s->a_sum = 0;
-
-s->ix = 0;
-
-return s;
-
+    return s;
 }
 
 sound_setup * setup(void * parameters)
-
 {
 
-static sound_setup setup;
-
-parameters_t * p = parameters;
-
-setup.rate = p->rate;
-
-setup.N = 8192;
-
-return &setup;
-
+    static sound_setup setup;
+    parameters_t * p = parameters;
+    setup.rate = p->rate;
+    setup.N = 8192;
+    return &setup;
 }
+```
 
-Great. Now, back to detect(). We wanted to pick peaks in the score function. There are a lot of ways to do this, but for now, let's do it this way: we'll keep track of the “state” of the score, if it's above threshold, we'll keep track of the position and value of its maximum until it falls below threshold again, and return an event for that maximum. Let's add a state variable to our state object called count. It will be used to keep track of the length of above-threshold segments. We'll also need a max, max_ix, and to store the max and position of the max during the peak. Using these new state variables, let's implement a peak finder in our main detection loop. We increment count as long as the score is above threshold, and keep track of the maximum score and position. When we drop back below threshold, output an event.
+Great. Now, back to `detect()`. We wanted to pick peaks in the score function. There are a lot of ways to do this, but for now, let's do it this way: we'll keep track of the "state" of the score, if it's above threshold, we'll keep track of the position and value of its maximum until it falls below threshold again, and return an event for that maximum. Let's add a state variable to our state object called count. It will be used to keep track of the length of above-threshold segments. We'll also need a max, max_ix, and to store the max and position of the max during the peak. Using these new state variables, let's implement a peak finder in our main detection loop. We increment count as long as the score is above threshold, and keep track of the maximum score and position. When we drop back below threshold, output an event.
 
+```C
 if (score > p->thresh)
-
 {
-
-if (s->count++ == 0)
-
-{
-
-s->max = score; s->max_ix = 0;
-
-}
-
-else if (score > s->max)
-
-{
-
-s->max = score; s->max_ix = s->count;
-
-}
-
-continue;
-
+    if (s->count++ == 0)
+    {
+        s->max = score; s->max_ix = 0;
+    }
+    else if (score > s->max)
+    {
+        s->max = score; s->max_ix = s->count;
+    }
+    continue;
 }
 
 if (s->count == 0)
-
-continue;
+    continue;
 
 s->count = 0;
+```
 
 Any time the score is below threshold and the count variable was non-zero, we know we have an event, so let's write its information into the output array. We'll need a variable to count the number of events. Let's call it n_events.
 
+```C
 printf("detected something with score %f\n", s->max);
-
 events[n_events].t_in = k - s->max_ix - p->width * 2;
-
 events[n_events].t_dt = p->width;
-
 events[n_events].f_lo = 0.0;
-
 events[n_events].f_df = (float) p->rate / 2.0;
-
 events[n_events].score = s->max;
-
 events[n_events].data = NULL; /* no data to return */
-
 n_events++;
+```
 
-Et voila! we have a basic click detector. If you have a microphone plugged in, you can test it by snapping or clapping at it, or making “psst” sounds with your mouth. You can fiddle with the parameters as well, changing the threshold and the click width to see what works well for which kinds of clicks.
+Et voila! we have a basic click detector. If you have a microphone plugged in, you can test it by snapping or clapping at it, or making "psst" sounds with your mouth. You can fiddle with the parameters as well, changing the threshold and the click width to see what works well for which kinds of clicks.
 
-The results will go into the directory you specified in rd.conf as “store_path”. If you followed the directions exactly, it will be ./out/. There's a file there called dump.db, and there will be .aiff files for each detection. I often use an audio editor such as audacity to verify clips:
+The results will go into the directory you specified in rd.conf as "store_path". If you followed the directions exactly, it will be ./out/. There's a file there called dump.db, and there will be .aiff files for each detection. I often use an audio editor such as audacity to verify clips:
