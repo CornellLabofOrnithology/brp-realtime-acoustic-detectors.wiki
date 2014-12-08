@@ -140,108 +140,87 @@ void * state_initialize(void * parameters)
 }
 ```
 
-Finally, in our classify() function, we will define the Python API syntax through our call to the “classify” python function. We allocate a 3-tuple containing our sample data, the sample rate, and whatever the python “init” function returned to us. We demand that “classify” also return a 3-tuple, containing score, data, and a single class label.
+Finally, in our classify() function, we will define the Python API syntax through our call to the "classify" python function. We allocate a 3-tuple containing our sample data, the sample rate, and whatever the python "init" function returned to us. We demand that “classify” also return a 3-tuple, containing score, data, and a single class label.
 
+```C
 float classify(
-
-sample_t * buf, int nbuf, int rate, void * parameters, void * state,
-
-char ** data, char *** labels)
-
+    sample_t * buf, int nbuf, int rate, void * parameters, void * state, 
+    char ** data, char *** labels)
 {
+    float score = 0;
+    
+    //parameters_t * p = parameters;
+    state_t * s = state;
 
-float score = 0;
+    PyObject * pydata = makearray(buf, nbuf);
+    
+    PyObject * poutput = NULL;
+    PyObject * prate = PyFloat_FromDouble((double) rate);
 
-//parameters_t * p = parameters;
+    if (!pydata || !prate || !s->pValue)
+    {
+        exit(1);
+    }
 
-state_t * s = state;
+    s->pArgs = PyTuple_New(3);
 
-PyObject * pydata = makearray(buf, nbuf);
+    PyTuple_SetItem(s->pArgs, 0, pydata);
+    PyTuple_SetItem(s->pArgs, 1, prate);
+    PyTuple_SetItem(s->pArgs, 2, s->pValue);
 
-PyObject * poutput = NULL;
+    poutput = PyObject_CallObject(s->pFuncClassify, s->pArgs);
+    Py_DECREF(data);
 
-PyObject * prate = PyFloat_FromDouble((double) rate);
+    if (!poutput)
+    {
+        fprintf(stderr, "python function failed to give output!\n");
+        PyErr_Print(); 
+        exit(1);
+    }
 
-if (!pydata || !prate || !s->pValue)
+    if (!PyTuple_Check(poutput))
+        fprintf(stderr, "must return a tuple!\n");
 
-{
+    if (PyTuple_Size(poutput) != 3)
+    {
+        fprintf(stderr, "must return a 3-tuple!\n");
+    }
 
-exit(1);
+    score = PyFloat_AsDouble(PyTuple_GetItem(poutput, 0));
+    *data = strdup(PyString_AsString(PyTuple_GetItem(poutput, 1)));
 
+    *labels = calloc(2, sizeof(char *));
+    *labels[0] = strdup(PyString_AsString(PyTuple_GetItem(poutput, 2)));;
+
+    return score;
 }
-
-s->pArgs = PyTuple_New(3);
-
-PyTuple_SetItem(s->pArgs, 0, pydata);
-
-PyTuple_SetItem(s->pArgs, 1, prate);
-
-PyTuple_SetItem(s->pArgs, 2, s->pValue);
-
-poutput = PyObject_CallObject(s->pFuncClassify, s->pArgs);
-
-Py_DECREF(data);
-
-if (!poutput)
-
-{
-
-fprintf(stderr, "python function failed to give output!\n");
-
-PyErr_Print(); exit(1);
-
-}
-
-if (!PyTuple_Check(poutput))
-
-fprintf(stderr, "must return a tuple!\n");
-
-if (PyTuple_Size(poutput) != 3)
-
-{
-
-fprintf(stderr, "must return a 3-tuple!\n");
-
-}
-
-score = PyFloat_AsDouble(PyTuple_GetItem(poutput, 0));
-
-*data = strdup(PyString_AsString(PyTuple_GetItem(poutput, 1)));
-
-*labels = calloc(2, sizeof(char *));
-
-*labels[0] = strdup(PyString_AsString(PyTuple_GetItem(poutput, 2)));;
-
-return score;
-
-}
+```
 
 Finally, we have a cleanup function, although clearly it is missing some functionality, like stopping and deallocating the Python interpreter. This is bad juju, although it probably won't cause any serious issues, since cleanup() is only called once when the process is being destroyed anyway.
 
-void cleanup(void * parameters, void * state){
+```C
+void cleanup(void * parameters, void * state)
+{
+    parameters_t * p = (parameters_t *) parameters;
+    state_t * s = (state_t *) state;
 
-parameters_t * p = (parameters_t *) parameters;
-
-state_t * s = (state_t *) state;
-
-free(p); free(s);
-
+    free(p);
+    free(s);
 }
+```
 
 Finally, here's a listing of a dummy Python “classifier” that will classify every event as “true” with a score of 0.5:
 
+```python
 import numpy
 
 stuff = {}
 
 def init(name):
-
-stuff['score'] = 0.5
-
-return stuff
+    stuff['score'] = 0.5
+    return stuff
 
 def classify(data,rate, stuff):
-
-out = (stuff['score'], '', 'true')
-
-return out
+    out = (stuff['score'], '', 'true')
+    return out
+```
