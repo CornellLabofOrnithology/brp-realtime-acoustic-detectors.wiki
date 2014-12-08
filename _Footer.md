@@ -1,1 +1,1 @@
-created by Eric Spaulding, [Matt Robbins](https://github.com/matt-robbins) and Sam Fladung of the [Bioacoustic Research Program](http://www.birds.cornell.edu/brp/)
+created by [Matt Robbins](https://github.com/matt-robbins), Eric Spaulding and Sam Fladung of the [Bioacoustic Research Program](http://www.birds.cornell.edu/brp/)
