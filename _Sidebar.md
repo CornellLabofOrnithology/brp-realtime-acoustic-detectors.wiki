@@ -2,6 +2,8 @@
 
 [[RADd Installation]]
 
-[[API]]
+[[Detector API]]
+
+[[Classifier API]]
 
 [[Example: Click]]
