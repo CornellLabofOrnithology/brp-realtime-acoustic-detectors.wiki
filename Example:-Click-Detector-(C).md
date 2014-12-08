@@ -68,31 +68,28 @@ sound_setup * setup(void * parameters)
 }
 ```
 
-We've got a detect() function that computes the instantaneous power in each sample, and a sound_setup function to define our desired sample rate and buffer size. Now, we can compile and run this “detector”. It won't return any events, of course, but it will show us that we're on the right track if it is loaded successfully. Note the fprintf()...
+We've got a `detect()` function that computes the instantaneous power in each sample, and a sound_setup function to define our desired sample rate and buffer size. Now, we can compile and run this "detector". It won't return any events, of course, but it will show us that we're on the right track if it is loaded successfully. Note the `fprintf()`...
 
 We can compile with gcc as follows:
 
+```bash
 > gcc -o click.so detect.c -fPIC -shared
+```
 
 The -fPIC -shared flags indicate that we're building a shared library, which is how we make detectors as loadable plugins. This is done via the dlopen() family of calls, if you're interested in learning more.
 
 Let's configure RADd. Create a file in the same directory called click.conf that looks like this:
 
+```
 detector_path /home/<your_username>/detectors/click
-
 classifier_path /home/<your_username/classifiers/click
-
 store_path /home/<your_username>/detectors/click/out/
-
 detector click
-
 store_thresh 0.0
-
 clip_thresh 0.0
-
 event_write_period 1
-
 clip_pad 0.5
+```
 
 We can then run our new “detector” as follows:
 
