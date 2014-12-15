@@ -6,7 +6,8 @@ Instructions for installing the Realtime Acoustic Detection daemon (RADd) on you
 1. [CAD Audio U9 Condenser Microphone](http://www.amazon.com/CAD-Audio-U9-Condenser-Microphone/dp/B004P1BQG2)
 2. [Raspberry Pi model B+](http://www.amazon.com/Raspberry-Pi-Model-512MB-Computer/dp/B00LPESRUK)
 
-Example deployment using a [usb microphone](http://www.amazon.com/CAD-Audio-U9-Condenser-Microphone/dp/B004P1BQG2), [raspberry pi](http://www.amazon.com/Raspberry-Pi-Model-512MB-Computer/dp/B00LPESRUK) and [weatherproof enclosure (similar)](http://www.amazon.com/Estone-Waterproof-Plastic-Project-Enclosure/dp/B00JEWVF2C) from Amazon:
+##### Example Embodiment
+An example deployment using a [usb microphone](http://www.amazon.com/CAD-Audio-U9-Condenser-Microphone/dp/B004P1BQG2), [raspberry pi](http://www.amazon.com/Raspberry-Pi-Model-512MB-Computer/dp/B00LPESRUK) and [weatherproof enclosure (similar)](http://www.amazon.com/Estone-Waterproof-Plastic-Project-Enclosure/dp/B00JEWVF2C) from Amazon:
 
 ![Experimental housing for a raspberry pi](https://farm8.staticflickr.com/7518/15411509783_468a9ac962_z_d.jpg)
 
